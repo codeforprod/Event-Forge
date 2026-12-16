@@ -1,5 +1,13 @@
 # @prodforcode/event-forge-rabbitmq-consumer
 
+## 1.5.1
+
+### Patch Changes
+
+- Updated dependencies [e963737]
+  - @prodforcode/event-forge-core@1.5.1
+  - @prodforcode/event-forge-nestjs@1.5.1
+
 ## 1.5.0
 
 ### Minor Changes

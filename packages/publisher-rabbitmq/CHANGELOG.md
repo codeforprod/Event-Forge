@@ -1,5 +1,12 @@
 # @prodforcode/event-forge-rabbitmq-publisher
 
+## 1.5.1
+
+### Patch Changes
+
+- Updated dependencies [e963737]
+  - @prodforcode/event-forge-core@1.5.1
+
 ## 1.5.0
 
 ### Patch Changes
