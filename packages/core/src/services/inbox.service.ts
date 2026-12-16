@@ -34,6 +34,7 @@ export class InboxService extends EventEmitter {
   private readonly config: Required<InboxConfig>;
   private readonly handlers = new Map<string, MessageHandler[]>();
   private cleanupTimer?: NodeJS.Timeout;
+  private cleanupInProgress = false;
 
   constructor(
     private readonly repository: IInboxRepository,
@@ -217,18 +218,32 @@ export class InboxService extends EventEmitter {
   }
 
   /**
-   * Clean up old processed messages
+   * Clean up old processed messages in bounded batches
    */
   private async cleanup(): Promise<void> {
+    if (this.cleanupInProgress) {
+      return;
+    }
+
+    this.cleanupInProgress = true;
     try {
       const cutoffDate = new Date(Date.now() - this.config.retentionDays * 24 * 60 * 60 * 1000);
-      const deleted = await this.repository.deleteOlderThan(cutoffDate);
+      const deleted = await this.repository.deleteOlderThan(cutoffDate, {
+        batchSize: this.config.cleanupBatchSize,
+        onBatch: (batchDeleted, totalDeleted) => {
+          if (batchDeleted > 0) {
+            this.emit('cleanup:progress', { deleted: batchDeleted, totalDeleted, cutoffDate });
+          }
+        },
+      });
 
       if (deleted > 0) {
         this.emit('cleanup', { deleted, cutoffDate });
       }
     } catch (error) {
       this.emit('error', error);
+    } finally {
+      this.cleanupInProgress = false;
     }
   }
 }

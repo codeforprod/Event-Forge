@@ -438,7 +438,82 @@ describe('InboxService', () => {
       jest.advanceTimersByTime(3600000); // Advance by 1 hour
       await Promise.resolve(); // Let async operations complete
 
-      expect(mockRepository.deleteOlderThan).toHaveBeenCalledWith(expect.any(Date));
+      expect(mockRepository.deleteOlderThan).toHaveBeenCalledWith(
+        expect.any(Date),
+        expect.objectContaining({
+          batchSize: 10000,
+          onBatch: expect.any(Function),
+        }),
+      );
+    });
+
+    it('should pass configured retention and batch size to cleanup', async () => {
+      const config: InboxConfig = {
+        retentionDays: 30,
+        cleanupInterval: 7200000,
+        cleanupBatchSize: 2500,
+      };
+      service = new InboxService(mockRepository, config);
+      mockRepository.deleteOlderThan.mockResolvedValue(0);
+
+      service.startCleanup();
+      await Promise.resolve();
+
+      const [cutoff, options] = mockRepository.deleteOlderThan.mock.calls[0];
+      expect(options?.batchSize).toBe(2500);
+      const cutoffAgeMs = Date.now() - (cutoff as Date).getTime();
+      expect(cutoffAgeMs).toBeGreaterThanOrEqual(30 * 24 * 60 * 60 * 1000 - 1000);
+      expect(cutoffAgeMs).toBeLessThanOrEqual(30 * 24 * 60 * 60 * 1000 + 1000);
+    });
+
+    it('should emit cleanup progress for each non-empty batch', async () => {
+      mockRepository.deleteOlderThan.mockImplementation(async (_date, options) => {
+        await options?.onBatch?.(2, 2);
+        await options?.onBatch?.(1, 3);
+        return 3;
+      });
+      const emitSpy = jest.spyOn(service, 'emit');
+
+      service.startCleanup();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+
+      expect(emitSpy).toHaveBeenCalledWith('cleanup:progress', {
+        deleted: 2,
+        totalDeleted: 2,
+        cutoffDate: expect.any(Date),
+      });
+      expect(emitSpy).toHaveBeenCalledWith('cleanup:progress', {
+        deleted: 1,
+        totalDeleted: 3,
+        cutoffDate: expect.any(Date),
+      });
+      expect(emitSpy).toHaveBeenCalledWith('cleanup', {
+        deleted: 3,
+        cutoffDate: expect.any(Date),
+      });
+    });
+
+    it('should not overlap cleanup runs while a previous run is active', async () => {
+      service = new InboxService(mockRepository, { cleanupInterval: 10 });
+      let resolveCleanup: (count: number) => void = () => undefined;
+      mockRepository.deleteOlderThan.mockReturnValue(
+        new Promise<number>((resolve) => {
+          resolveCleanup = resolve;
+        }),
+      );
+
+      service.startCleanup();
+      await Promise.resolve();
+      jest.advanceTimersByTime(50);
+
+      expect(mockRepository.deleteOlderThan).toHaveBeenCalledTimes(1);
+
+      resolveCleanup(0);
+      await Promise.resolve();
+      await Promise.resolve();
+      service.stopCleanup();
     });
 
     it('should emit cleanup event with deleted count', async () => {

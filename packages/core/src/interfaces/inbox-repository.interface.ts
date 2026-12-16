@@ -13,6 +13,17 @@ export interface RecordInboxMessageResult {
 }
 
 /**
+ * Options for batched deletion of old inbox messages
+ */
+export interface DeleteOlderThanOptions {
+  /** Maximum number of documents to delete in one batch */
+  batchSize?: number;
+
+  /** Called after each batch with the batch and cumulative deleted counts */
+  onBatch?: (batchDeleted: number, totalDeleted: number) => void | Promise<void>;
+}
+
+/**
  * Inbox Repository Interface
  * Defines operations for managing inbox messages in any database
  */
@@ -59,9 +70,10 @@ export interface IInboxRepository {
   /**
    * Delete old processed messages
    * @param date Delete messages created before this date
+   * @param options Optional batching and progress options
    * @returns Number of deleted messages
    */
-  deleteOlderThan(date: Date): Promise<number>;
+  deleteOlderThan(date: Date, options?: DeleteOlderThanOptions): Promise<number>;
 
   /**
    * Find messages stuck in processing status beyond a timeout threshold

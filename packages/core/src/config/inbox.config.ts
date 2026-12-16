@@ -25,6 +25,9 @@ export interface InboxConfig {
   /** Cleanup interval for old messages in ms (default: 86400000 = 24 hours) */
   cleanupInterval?: number;
 
+  /** Maximum number of processed messages deleted per cleanup batch (default: 10000) */
+  cleanupBatchSize?: number;
+
   /** Keep processed messages for this many days (default: 7) */
   retentionDays?: number;
 
@@ -60,6 +63,7 @@ export const DEFAULT_RECOVERY_CONFIG: Required<InboxRecoveryConfig> = {
  */
 export const DEFAULT_INBOX_CONFIG: Required<Omit<InboxConfig, 'recovery'>> & { recovery: Required<InboxRecoveryConfig> } = {
   cleanupInterval: 86400000,
+  cleanupBatchSize: 10000,
   retentionDays: 7,
   enableRetry: false,
   maxRetries: 3,
