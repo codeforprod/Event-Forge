@@ -165,7 +165,13 @@ export class MongooseInboxRepository implements IInboxRepository {
   }
 
   async deleteOlderThan(date: Date, options?: DeleteOlderThanOptions): Promise<number> {
-    const batchSize = Math.max(1, Math.floor(options?.batchSize ?? 10000));
+    const configuredBatchSize = options?.batchSize;
+    const batchSize =
+      typeof configuredBatchSize === 'number' &&
+      Number.isFinite(configuredBatchSize) &&
+      configuredBatchSize >= 1
+        ? Math.floor(configuredBatchSize)
+        : 10000;
     let totalDeleted = 0;
     let hasMore = true;
 
