@@ -1,5 +1,13 @@
 # @prodforcode/event-forge-nestjs
 
+## 1.5.1
+
+### Patch Changes
+
+- e963737: Start inbox cleanup from the NestJS lifecycle with optional INBOX_SERVICE injection, add configurable batched processed-only Mongoose cleanup with progress events, and cover lifecycle, service and repository behavior with tests.
+- Updated dependencies [e963737]
+  - @prodforcode/event-forge-core@1.5.1
+
 ## 1.5.0
 
 ### Minor Changes
