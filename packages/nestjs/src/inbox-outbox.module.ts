@@ -357,6 +357,7 @@ export class InboxOutboxModule {
       useFactory: (
         outboxService: OutboxService | null,
         inboxRecoveryService: InboxRecoveryService | null,
+        inboxService: InboxService | null,
         options: InboxOutboxModuleOptions,
       ): EventForgeLifecycleService | null => {
         // Only provide lifecycle service if:
@@ -365,9 +366,9 @@ export class InboxOutboxModule {
         if (!outboxService || options.lifecycle?.autoStart === false) {
           return null;
         }
-        return new EventForgeLifecycleService(outboxService, inboxRecoveryService);
+        return new EventForgeLifecycleService(outboxService, inboxRecoveryService, inboxService);
       },
-      inject: [OUTBOX_SERVICE, INBOX_RECOVERY_SERVICE, INBOX_OUTBOX_OPTIONS],
+      inject: [OUTBOX_SERVICE, INBOX_RECOVERY_SERVICE, INBOX_SERVICE, INBOX_OUTBOX_OPTIONS],
     };
   }
 }

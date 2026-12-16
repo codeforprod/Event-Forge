@@ -1,5 +1,6 @@
 import {
   CreateInboxMessageDto,
+  DeleteOlderThanOptions,
   IInboxRepository,
   InboxMessage,
   InboxMessageStatus,
@@ -163,13 +164,46 @@ export class MongooseInboxRepository implements IInboxRepository {
     );
   }
 
-  async deleteOlderThan(date: Date): Promise<number> {
-    const result = await this.model.deleteMany({
-      status: InboxMessageStatus.PROCESSED,
-      createdAt: { $lt: date },
-    });
+  async deleteOlderThan(date: Date, options?: DeleteOlderThanOptions): Promise<number> {
+    const configuredBatchSize = options?.batchSize;
+    const batchSize =
+      typeof configuredBatchSize === 'number' &&
+      Number.isFinite(configuredBatchSize) &&
+      configuredBatchSize >= 1
+        ? Math.floor(configuredBatchSize)
+        : 10000;
+    let totalDeleted = 0;
+    let hasMore = true;
 
-    return result.deletedCount;
+    while (hasMore) {
+      const batch = await this.model
+        .find({
+          status: InboxMessageStatus.PROCESSED,
+          createdAt: { $lt: date },
+        })
+        .select({ _id: 1 })
+        .sort({ createdAt: 1 })
+        .limit(batchSize);
+
+      if (batch.length === 0) {
+        break;
+      }
+
+      const result = await this.model.deleteMany({
+        _id: { $in: batch.map((doc) => doc._id) },
+        status: InboxMessageStatus.PROCESSED,
+        createdAt: { $lt: date },
+      });
+
+      totalDeleted += result.deletedCount;
+      if (options?.onBatch) {
+        await options.onBatch(result.deletedCount, totalDeleted);
+      }
+
+      hasMore = batch.length === batchSize;
+    }
+
+    return totalDeleted;
   }
 
   async findStuckProcessing(cutoffDate: Date, limit: number): Promise<InboxMessage[]> {
